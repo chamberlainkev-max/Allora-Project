@@ -9,8 +9,20 @@ Two completely separate systems — own names, config, wallets and processes:
   provides (`scripts/launch_meme.py`); `main.py` runs campaign marketing. No trading,
   no automatic token creation.
 - **Sniper** (`scripts/run_prescope_sniper.py`, `SNIPER_WALLET_PRIVATE_KEY`) — pre-scope & terminal sniping.
+- **Trade pool** (`scripts/run_trade_pool.py`) — Kevin self-buy tiers (10 / 20 / 50 / 100 wallets) for his own launches only. No wash loops.
 
-Stopping one never stops the other.
+Stopping one never stops the others.
+
+---
+
+## On / Off switches
+
+| System | Switch | How |
+|---|---|---|
+| Pre-Scope / Scope sniper | `SNIPER_ENABLED` + PM2 | `python scripts/sniper_ctl.py status\|enable\|disable` then `pm2 start\|stop sniper` |
+| Self-pump trade pool | per-tier state + env | `python scripts/trade_pool_ctl.py status\|enable\|disable <10\|20\|50\|100>` and set `TRADE_POOL_TIER_<N>_ENABLED` |
+
+Both are fail-closed: env must be `true` **and** the control state / PM2 process must be on before live buys run.
 
 ---
 
@@ -20,6 +32,7 @@ Stopping one never stops the other.
 |---|---|---|
 | Meme launch (manual) | `scripts/launch_meme.py` | Launches a provided meme (name, ticker, description, image) from Wallet 1, then Telegram + Discord alert. |
 | Pre-Scope & Terminal Sniper | `scripts/run_prescope_sniper.py` | Pre-scope alert at `SNIPER_PRESCOPE_PCT`, buy inside `SNIPER_BUY_MIN_PCT`–`SNIPER_BUY_MAX_PCT` with `SNIPER_BALANCE_PCT` of the wallet (results compound) if the buy filters pass, exit on sell-curve / take-profit / stop-loss / migration / max hold. Every opportunity is journaled. |
+| Self-buy trade pool | `scripts/run_trade_pool.py` / `sell_trade_pool.py` | Armed tier buys Kevin’s mint only (`TRADE_POOL_ALLOWED_MINT`). Fund with `fund_trade_pool.py`. On/off via `trade_pool_ctl.py`. |
 | Campaign marketing | `main.py` | Per campaign in `marketing/campaigns.json`: find relevant trending X posts → draft tagging the creator → Telegram preview (`MARKETING_DRY_RUN=true`) or admin approval → post. |
 
 Landing page assets: `pivit_slow_smooth_loop.mp4`, `master_frame.png`. Token image: `lyc_token.jpeg`.
@@ -106,7 +119,13 @@ Optional:
 python main.py
 
 # Sniper (own process, own wallet)
+python scripts/sniper_ctl.py status
 python scripts/run_prescope_sniper.py
+
+# Trade pool (Kevin self-buy — arm a tier first)
+python scripts/trade_pool_ctl.py status
+python scripts/run_trade_pool.py --tier 50 --live
+python scripts/sell_trade_pool.py --tier 50 --live
 
 # Launch a provided meme from Wallet 1
 python scripts/launch_meme.py --name "Token Name" --symbol TICKER --description "..." --image meme.png
@@ -126,6 +145,13 @@ pm2 start ecosystem.config.js
 pm2 stop sniper            # pause the sniper only
 pm2 stop elora-main        # pause Elora only
 pm2 logs sniper --lines 100
+```
+
+Trade-pool and sniper on/off (same idea):
+
+```bash
+python scripts/sniper_ctl.py disable     # then: pm2 stop sniper
+python scripts/trade_pool_ctl.py disable 50
 ```
 
 ---
